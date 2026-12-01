@@ -17,11 +17,15 @@ self.addEventListener("activate", (event) => {
 });
 
 // Network first, so updates show up right away; the saved copy is the fallback when offline.
+// Opening Steady always asks GitHub whether the page changed ("no-cache"); otherwise the browser may reuse its own
+// copy for up to 10 minutes after a deploy (Daniel saw the old Focus tab on 2026-12-01). The other files don't need
+// this: their names change with every update, so a new page always asks for new ones.
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
+  const fresh = request.mode === "navigate" ? new Request(request, { cache: "no-cache" }) : request;
   event.respondWith(
-    fetch(request)
+    fetch(fresh)
       .then((response) => {
         const copy = response.clone();
         caches.open(CACHE).then((cache) => cache.put(request, copy));
